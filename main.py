@@ -10,6 +10,7 @@ two sentences. This script validates the entry before writing it.
 """
 
 import os
+import re
 import sys
 from pathlib import Path
 
@@ -21,12 +22,40 @@ ENTRY = (
 )
 
 
+def count_sentences(text: str) -> int:
+    """Count sentences by terminal punctuation (. or ?) at a word boundary.
+
+    A trailing fragment without terminal punctuation also counts as a
+    sentence, so an unterminated third clause cannot slip past the gate.
+    """
+    stripped = text.strip()
+    if not stripped:
+        return 0
+    terminators = re.findall(r"[.?]+(?=\s|$)", stripped)
+    count = len(terminators)
+    if not re.search(r"[.?]$", stripped):
+        count += 1
+    return count
+
+
+def validate(entry: str) -> str | None:
+    """Return an error message if the entry breaks a gate rule, else None."""
+    if not 1 <= len(entry) <= 250:
+        return f"entry length {len(entry)} is outside 1-250 characters"
+    if "!" in entry:
+        return "entry must not contain exclamation marks"
+    sentences = count_sentences(entry)
+    if sentences > 2:
+        return f"entry has {sentences} sentences; at most two are allowed"
+    if sentences == 0:
+        return "entry must contain at least one sentence"
+    return None
+
+
 def main() -> int:
-    if not 1 <= len(ENTRY) <= 250:
-        print(f"entry length {len(ENTRY)} is outside 1-250 characters", file=sys.stderr)
-        return 1
-    if "!" in ENTRY:
-        print("entry must not contain exclamation marks", file=sys.stderr)
+    error = validate(ENTRY)
+    if error is not None:
+        print(error, file=sys.stderr)
         return 1
 
     output_dir = Path(os.environ.get("MAKEFUN_OUTPUT_DIR", "/output"))
